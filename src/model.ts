@@ -91,10 +91,3 @@ export function quickDetails(s: string) {
     birth: displayDate(dateISO(a ? a[2] : b![1])),
   };
 }
-export function reviewText(sex: Sex) {
-  return (
-    "Revisione indipendente per ricerca, non diagnostica. Radiografia della mano e del polso sinistri. Sesso di riferimento " +
-    (sex === "female" ? "femminile" : "maschile") +
-    ". Verifica per prima cosa proiezione, qualità, copertura e limiti. Se valutabile, descrivi 2–3 osservazioni anatomiche specifiche da verificare sulle falangi, sul carpo e sulle fisi distali di radio e ulna. Distingui ciò che è visibile da ciò che è incerto. Se disponi di tavole Greulich–Pyle autorizzate, confronta visivamente gli standard adiacenti e indica quelli usati. Non dichiarare un confronto non eseguito. Se giustificata, proponi una stima orientativa o un intervallo. Astieniti se l’immagine è inadeguata, il quadro è discordante o la maturità impedisce una stima numerica affidabile. Non dedurre la data di nascita. Rispondi in italiano."
-  );
-}

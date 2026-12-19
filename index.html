@@ -191,11 +191,69 @@
               <summary>Dettagli dei tre modelli</summary>
               <p class="note" id="folds"></p>
             </details>
-            <button class="sub wide" id="review">
-              <i data-i="compare"></i>Seconda lettura con IA<i
-                data-i="arrow"
-              ></i>
-            </button>
+            <div class="handoff">
+              <div class="line">
+                <h3>Seconda lettura</h3>
+                <span class="caption">Facoltativa</span>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="checked" autocomplete="off" />
+                <span
+                  >Ho verificato che l’immagine è anonima e che il mio ente
+                  consente di condividerla con il servizio scelto.</span
+                >
+              </label>
+              <button
+                class="primary"
+                id="review"
+                disabled
+                aria-describedby="steps"
+              >
+                <i data-i="compare"></i>Verifica con ChatGPT<i
+                  data-i="arrow"
+                ></i>
+              </button>
+              <p class="caption" id="steps">
+                Copia l’immagine con il sesso e apre le istruzioni. In ChatGPT
+                premi <kbd id="pasteKey">Ctrl+V</kbd>, controlla gli allegati e
+                premi <kbd>Invio</kbd>.
+              </p>
+              <div id="copyNote" role="status"></div>
+              <a
+                id="openReview"
+                target="_blank"
+                rel="noopener noreferrer"
+                hidden
+                >Apri ChatGPT con le istruzioni ↗</a
+              >
+              <details id="manual">
+                <summary>Altre chat o apertura manuale</summary>
+                <p class="caption">
+                  Se le istruzioni non compaiono, copia prima la richiesta in
+                  una nuova chat autorizzata. Poi torna qui e copia l’immagine.
+                  Controlla entrambe prima di inviare.
+                </p>
+                <div class="manualButtons">
+                  <button class="sub" id="copyPrompt">
+                    <i data-i="copy"></i>Copia richiesta
+                  </button>
+                  <button class="sub" id="copyImage" disabled>
+                    <i data-i="copy"></i>Copia immagine
+                  </button>
+                </div>
+                <details>
+                  <summary>Testo della richiesta</summary>
+                  <p class="note" id="prompt"></p>
+                </details>
+                <p class="caption">
+                  Il PNG riporta il sesso selezionato sopra il ritaglio. Esclude
+                  i metadati originali, le date inserite e la stima di Carpo. Le
+                  scritte nella radiografia restano visibili. Non inviare dati
+                  identificativi. L’IA può sbagliare e non sostituisce la
+                  verifica radiologica.
+                </p>
+              </details>
+            </div>
           </section>
           <aside>
             <i data-i="shield"></i>
@@ -269,14 +327,16 @@
           dopo l’azzeramento.
         </p>
         <p>
-          La seconda lettura è facoltativa. Copiare o inviare materiale ad altri
+          La seconda lettura è facoltativa. Il pulsante apre ChatGPT con un
+          testo generico. Incollare l’immagine nella chat può già trasferirla al
+          servizio, anche prima dell’invio. Copiare o inviare materiale ad altri
           servizi è una scelta separata. Usa solo dati e servizi consentiti dal
           tuo ente.
         </p>
       </div>
       <div id="creditsPanel" hidden>
         <p>
-          Carpo · versione 1.0 per ricerca. Adattamento italiano di
+          Carpo · versione 1.1 per ricerca. Adattamento italiano di
           <a
             href="https://github.com/feliperun/bone-age"
             target="_blank"
@@ -307,41 +367,6 @@
           >Apache 2.0</a
         >
         · <a href="./licenses.txt" target="_blank" rel="noopener">Dipendenze</a>
-      </div>
-      <div id="aiPanel" hidden>
-        <p>
-          Per un parere indipendente, il testo contiene soltanto il sesso e le
-          istruzioni. Data di nascita, data dell’esame e risultato di Carpo sono
-          esclusi.
-        </p>
-        <p>
-          <b>1.</b> Copia la richiesta e incollala in una nuova chat autorizzata
-          dal tuo ente. Non inviarla ancora.
-        </p>
-        <details>
-          <summary>Leggi la richiesta</summary>
-          <p class="note" id="prompt"></p>
-        </details>
-        <button class="sub wide" id="copyPrompt">
-          <i data-i="copy"></i>Copia richiesta
-        </button>
-        <p>
-          <b>2.</b> Verifica l’immagine. Il PNG non contiene i metadati del file
-          originale, ma può contenere scritte visibili. Non inviare dati
-          identificativi. L’IA può sbagliare.
-        </p>
-        <label class="check"
-          ><input type="checkbox" id="checked" />Ho verificato che il ritaglio è
-          anonimo e che la condivisione è consentita.</label
-        >
-        <button class="primary" id="copyImage" disabled>
-          Copia immagine per la chat
-        </button>
-        <p class="caption">
-          Incollala nella stessa chat e invia. Controlla le osservazioni sulla
-          radiografia e confronta le stime senza farne la media.
-        </p>
-        <div id="copyNote" role="status"></div>
       </div>
     </dialog>
     <div class="toast" id="toast" role="status" hidden></div>

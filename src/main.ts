@@ -10,11 +10,13 @@ import {
   gap,
   quickDetails,
   draft,
-  reviewText,
   type Sex,
 } from "./model";
 import type { GrayImage } from "./types";
 import ModelWorker from "./inference.worker?worker";
+import { REVIEW_PROMPT, REVIEW_URL, asPng, reviewCanvas } from "./review";
+let reviewSex: Sex | undefined;
+let reviewGeneration = 0;
 icons();
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
@@ -99,8 +101,7 @@ function hideResult() {
     "copyNote",
   ])
     text(id, "");
-  input("checked").checked = false;
-  input("copyImage").disabled = true;
+  resetReview();
 }
 function end() {
   clearTimeout(jobTimer);
@@ -520,7 +521,8 @@ function startJob(prepare = false) {
         text("delta", gap(n - age));
       }
       text("draft", draft(n, age));
-      text("prompt", reviewText(s));
+      reviewSex = s;
+      text("prompt", REVIEW_PROMPT);
       const num = (x: number) => x.toFixed(1).replace(".", ",");
       text(
         "folds",
@@ -561,19 +563,17 @@ form.onsubmit = (e) => {
 };
 el("prepare").onclick = () => startJob(true);
 function openPanel(id: string, title: string) {
-  for (const panel of ["guide", "privacy", "credits", "ai"])
+  for (const panel of ["guide", "privacy", "credits"])
     show(panel + "Panel", id === panel);
   text("modalTitle", title);
-  text("copyNote", "");
-  input("checked").checked = false;
-  input("copyImage").disabled = true;
+
   dialog.showModal();
   dialog.scrollTop = 0;
 }
 el("privacy").onclick = () => openPanel("privacy", "Dati e riservatezza");
 el("help").onclick = () => openPanel("guide", "Come usare Carpo");
 el("credits").onclick = () => openPanel("credits", "Modello e licenze");
-el("review").onclick = () => openPanel("ai", "Seconda lettura con IA");
+
 el("close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) {
@@ -588,10 +588,12 @@ dialog.onclick = (e) => {
   }
 };
 async function copyText(id: string) {
+  show("openReview", false);
+  text("copyNote", "");
   const src = el(id);
   try {
     await navigator.clipboard.writeText(src.textContent || "");
-    if (dialog.open)
+    if (id === "prompt")
       text("copyNote", "Richiesta copiata. Incollala nella chat.");
     else say("Bozza copiata negli appunti.");
   } catch {
@@ -602,30 +604,109 @@ async function copyText(id: string) {
     sel?.removeAllRanges();
     sel?.addRange(range);
     const msg = "Copia manualmente il testo selezionato con Ctrl+C.";
-    if (dialog.open) text("copyNote", msg);
+    if (id === "prompt") text("copyNote", msg);
     else say(msg);
   }
 }
 el("copy").onclick = () => void copyText("draft");
 el("copyPrompt").onclick = () => void copyText("prompt");
+function resetReview() {
+  ++reviewGeneration;
+  reviewSex = undefined;
+  input("checked").checked = false;
+  input("review").disabled = true;
+  input("copyImage").disabled = true;
+  show("openReview", false);
+  for (const node of el("result").querySelectorAll("details"))
+    node.open = false;
+}
+const shortcut = navigator.platform.includes("Mac") ? "⌘V" : "Ctrl+V";
+text("pasteKey", shortcut);
+(el("openReview") as HTMLAnchorElement).href = REVIEW_URL;
 input("checked").onchange = () => {
-  input("copyImage").disabled = !input("checked").checked;
+  ++reviewGeneration;
+  show("openReview", false);
+  text("copyNote", "");
+  const allowed = !!reviewSex && input("checked").checked;
+  input("copyImage").disabled = !allowed;
+  input("review").disabled = !allowed;
 };
-el("copyImage").onclick = async () => {
-  if (!image || !input("checked").checked || !dialog.open) return;
+async function prepareReview(openChat: boolean) {
+  if (
+    !reviewSex ||
+    !image ||
+    !input("checked").checked ||
+    !el("formCard").hidden ||
+    session
+  )
+    return;
+  const generation = ++reviewGeneration;
+  const current = () =>
+    generation === reviewGeneration && input("checked").checked;
+  input("copyImage").disabled = true;
+  input("review").disabled = true;
+  show("openReview", false);
+  text("copyNote", "Preparazione dell’immagine…");
   try {
-    const png = new Promise<Blob>((ok, no) =>
-      canvas.toBlob((b) => (b ? ok(b) : no()), "image/png"),
-    );
+    // Do not open a new chat on clipboard failure. Otherwise a past case
+    // might be pasted inadvertently. No remote request precedes the copy.
+    const png = asPng(reviewCanvas(canvas, reviewSex));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-    text("copyNote", "Immagine copiata. Incollala nella stessa chat.");
-  } catch {
+    if (!current()) return;
     text(
       "copyNote",
-      "Il browser blocca la copia. Usa lo strumento di cattura solo sulla radiografia priva di dati.",
+      "Immagine copiata. Incollala con " +
+        shortcut +
+        " e verifica la fascia con il sesso.",
     );
+  } catch {
+    if (current()) {
+      text(
+        "copyNote",
+        "Copia non riuscita. Non incollare gli appunti precedenti. Verifica i permessi o usa la procedura manuale con una cattura anonima e indica il sesso.",
+      );
+      (el("manual") as HTMLDetailsElement).open = true;
+    }
+    return;
+  } finally {
+    if (current()) {
+      input("copyImage").disabled = false;
+      input("review").disabled = false;
+    }
   }
-};
+  if (openChat && current()) {
+    const fallback = () => {
+      show("openReview");
+      text(
+        "copyNote",
+        "Immagine copiata. Quando sei online apri il collegamento e incollala con " +
+          shortcut +
+          ".",
+      );
+    };
+    if (!navigator.onLine) {
+      fallback();
+      return;
+    }
+    // Check whether the browser allows opening the new tab before navigating.
+    // The destination is constant and never contains any field from this case.
+    let tab: Window | null = null;
+    try {
+      tab = window.open("about:blank", "_blank");
+      if (!tab) {
+        fallback();
+        return;
+      }
+      tab.opener = null;
+      tab.location.replace(REVIEW_URL);
+    } catch {
+      tab?.close();
+      fallback();
+    }
+  }
+}
+el("review").onclick = () => void prepareReview(true);
+el("copyImage").onclick = () => void prepareReview(false);
 fullReset();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {

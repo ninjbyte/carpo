@@ -863,3 +863,63 @@ dialog ol {
     padding-top: 13px;
   }
 }
+
+.handoff {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.handoff .check {
+  font-size: 13px;
+  margin: 10px 0 14px;
+  cursor: pointer;
+}
+.handoff .check input {
+  margin: 2px 3px 0 0;
+}
+#steps {
+  margin-top: 10px;
+}
+#steps kbd {
+  display: inline-block;
+  padding: 0 4px;
+  color: #24504c;
+  background: #eef5f5;
+  border: 1px solid #c1d4d0;
+  font:
+    bold 12px/1.5 "Segoe UI",
+    sans-serif;
+}
+#copyNote:not(:empty) {
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #edf7f4;
+  margin-top: 12px;
+}
+#openReview {
+  font-weight: 600;
+  font-size: 14px;
+}
+#openReview:not([hidden]) {
+  display: inline-block;
+  margin-top: 8px;
+}
+#manual {
+  margin-bottom: 0;
+}
+#prompt {
+  white-space: pre-wrap;
+  user-select: all;
+}
+.manualButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.manualButtons button {
+  flex: 1;
+  padding: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}

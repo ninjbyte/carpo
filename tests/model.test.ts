@@ -7,7 +7,6 @@ import {
   gap,
   quickDetails,
   draft,
-  reviewText,
 } from "../src/model";
 it("validates calendar dates in Italian and ISO", () => {
   for (const x of ["14/03/2014", "14032014", "14.3.2014", "2014-03-14"])
@@ -37,5 +36,22 @@ it("uses the same rounded number in the report", () => {
   expect(draft(125, 125)).toContain("coincidente");
   expect(draft(125, null)).not.toContain("cronologica");
   expect(draft(125, 125)).not.toContain("Greulich");
-  expect(reviewText("male")).not.toMatch(/\d{4}|mesi|Carpo|femminile/);
+});
+
+import { REVIEW_PROMPT, REVIEW_URL, sexLabel } from "../src/review";
+it("keeps all case details out of the web link", () => {
+  const dest = new URL(REVIEW_URL);
+  expect(dest.origin).toBe("https://chatgpt.com");
+  expect([...dest.searchParams.entries()]).toEqual([["prompt", REVIEW_PROMPT]]);
+  expect(REVIEW_PROMPT).not.toMatch(
+    /femminile|maschile|2016|2022|Carpo|http:|https:|base64/i,
+  );
+  expect(REVIEW_URL.length).toBeLessThan(2000);
+  expect(REVIEW_PROMPT).toContain("Greulich");
+  expect(REVIEW_PROMPT).toContain("astieniti");
+});
+it("draws the recorded sex explicitly and fails closed if missing", () => {
+  expect(sexLabel("female")).toBe("FEMMINILE (F)");
+  expect(sexLabel("male")).toBe("MASCHILE (M)");
+  expect(() => sexLabel(undefined as never)).toThrow();
 });

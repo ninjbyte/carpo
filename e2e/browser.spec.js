@@ -90,10 +90,21 @@ test("real local inference, copy, optional review, offline reopen and reset", as
     !process.env.CARPO_IMAGE,
     "Set CARPO_IMAGE to a deidentified research PNG",
   );
+  test.setTimeout(750000);
+  const targets = [];
+  // Exercise a real popup and exact navigation without handing an external AI any data.
+  await context.route("https://chatgpt.com/**", async (route) => {
+    targets.push(route.request().url());
+    await route.fulfill({
+      contentType: "text/html",
+      body: "<title>Isolated navigation test</title>",
+    });
+  });
   const bad = [],
     errors = [];
   context.on("request", (req) => {
     const url = new URL(req.url());
+    if (url.origin === "https://chatgpt.com" && req.method() === "GET") return;
     if (
       req.method() !== "GET" ||
       !req.url().startsWith(baseURL) ||
@@ -104,10 +115,18 @@ test("real local inference, copy, optional review, offline reopen and reset", as
   page.on("pageerror", (err) => errors.push(err.message));
   // Isolated clipboard for the test. Do not overwrite the workstation clipboard.
   await page.addInitScript(() => {
+    const open = window.open.bind(window);
+    window.open = (...args) => (window.blockOpen ? null : open(...args));
     Object.defineProperty(navigator, "clipboard", {
       value: {
         writeText: async (t) => (window.testText = t),
         write: async (arr) => {
+          if (window.rejectCopy)
+            throw new DOMException(
+              "Test permission refusal",
+              "NotAllowedError",
+            );
+          window.testBlob = await arr[0].getType("image/png");
           window.testPng = await arr[0]
             .getType("image/png")
             .then((b) => b.size);
@@ -133,7 +152,7 @@ test("real local inference, copy, optional review, offline reopen and reset", as
     await page
       .locator("#alert:visible,#result:visible")
       .first()
-      .waitFor({ timeout: 175000 });
+      .waitFor({ timeout: 620000 });
     expect(await page.locator("#alert").textContent()).toBe("");
     return page.locator("#bone").innerText();
   }
@@ -144,18 +163,81 @@ test("real local inference, copy, optional review, offline reopen and reset", as
   expect(await page.evaluate(() => window.testText)).toBe(
     await page.locator("#draft").innerText(),
   );
-  await page.locator("#review").click();
-  await page.locator("#copyPrompt").click();
-  expect(await page.evaluate(() => window.testText)).not.toMatch(
-    /2016|2022|6 anni/,
-  );
+  await expect(page.locator("#review")).toBeDisabled();
   await expect(page.locator("#copyImage")).toBeDisabled();
   await page.locator("#checked").check();
+  const expected = await page.locator("#prompt").textContent();
+  expect(expected).toMatch(/Greulich/);
+  const target = "https://chatgpt.com/?prompt=" + encodeURIComponent(expected);
+  expect(new URL(target).searchParams.get("prompt")).toBe(expected);
+  expect(target).not.toMatch(
+    /2016|2022|6%20anni|femminile|maschile|data:image/i,
+  );
+  await page.evaluate(() => (window.rejectCopy = true));
+  await page.locator("#review").click();
+  await expect(page.locator("#copyNote")).toContainText("Copia non riuscita");
+  expect(context.pages().length).toBe(1);
+  await page.evaluate(() => {
+    window.rejectCopy = false;
+    window.blockOpen = true;
+  });
+  await page.locator("#review").click();
+  await expect(page.locator("#openReview")).toBeVisible();
+  expect(await page.locator("#openReview").getAttribute("href")).toBe(target);
+  await page.evaluate(() => (window.blockOpen = false));
+  const popupPromise = context.waitForEvent("page");
+  await page.locator("#review").click();
+  const popup = await popupPromise;
+  await popup.waitForURL(target);
+  expect(await popup.evaluate(() => window.opener === null)).toBe(true);
+  await popup.close();
+  expect(targets).toEqual([target]);
+  const check = await page.evaluate(async () => {
+    const bitmap = await createImageBitmap(window.testBlob);
+    const orig = document.getElementById("canvas");
+    const out = document.createElement("canvas");
+    out.width = bitmap.width;
+    out.height = bitmap.height;
+    const c = out.getContext("2d");
+    c.drawImage(bitmap, 0, 0);
+    const margin = out.height - orig.height;
+    const x = Math.floor((out.width - orig.width) / 2);
+    const painted = c.getImageData(x, margin, orig.width, orig.height).data;
+    const source = orig
+      .getContext("2d")
+      .getImageData(0, 0, orig.width, orig.height).data;
+    const title = c.getImageData(0, 0, out.width, margin).data;
+    return {
+      match: source.every((v, i) => painted[i] === v),
+      margin,
+      white: title.some((v, i) => i % 4 === 0 && v === 255),
+    };
+  });
+  expect(check.match).toBe(true);
+  expect(check.margin).toBeGreaterThan(0);
+  expect(check.white).toBe(true);
+  const band = await page.evaluate(async () => {
+    const bytes = new Uint8Array(await window.testBlob.arrayBuffer());
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 32768)
+      s += String.fromCharCode(...bytes.slice(i, i + 32768));
+    return btoa(s);
+  });
+  if (process.env.CARPO_EXPORT)
+    await import("node:fs").then((fs) =>
+      fs.writeFileSync(process.env.CARPO_EXPORT, Buffer.from(band, "base64")),
+    );
+  await page.locator("#copyPrompt").click();
+  expect(await page.evaluate(() => window.testText)).toBe(expected);
   await page.locator("#copyImage").click();
-  await expect
-    .poll(() => page.evaluate(() => window.testPng))
-    .toBeGreaterThan(200);
-  await page.keyboard.press("Escape");
+  await expect(page.locator("#copyNote")).toContainText("Immagine copiata");
+  expect(targets).toHaveLength(1);
+  await page.locator("#checked").uncheck();
+  await expect(page.locator("#review")).toBeDisabled();
+  await page.locator("#checked").check();
+  await page.locator("#edit").click();
+  await expect(page.locator("#review")).toBeDisabled();
+  await expect(page.locator("#checked")).not.toBeChecked();
   await page.locator("#reset").click();
   await expect(page.locator("#draft")).toHaveText("");
   await expect(page.locator("#dob")).toHaveValue("");

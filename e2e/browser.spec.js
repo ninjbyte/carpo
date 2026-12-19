@@ -163,6 +163,8 @@ test("real local inference, copy, optional review, offline reopen and reset", as
   expect(await page.evaluate(() => window.testText)).toBe(
     await page.locator("#draft").innerText(),
   );
+  await expect(page.locator("#reviewLimit")).toBeVisible();
+  await expect(page.locator("#reviewLimit")).toContainText("sottostimare");
   await expect(page.locator("#review")).toBeDisabled();
   await expect(page.locator("#copyImage")).toBeDisabled();
   await page.locator("#checked").check();

@@ -1,21 +1,23 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-async function fakeImage(page) {
-  await page.evaluate(async () => {
+async function fakeImage(page, wide = false) {
+  await page.evaluate(async (wide) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 480;
+    canvas.width = wide ? 1120 : 480;
     canvas.height = 640;
     const c = canvas.getContext("2d");
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, canvas.width, canvas.height);
     c.fillStyle = "#444";
-    c.fillRect(0, 0, 480, 640);
+    c.fillRect(wide ? 320 : 0, 0, 480, 640);
     const png = await new Promise((r) => canvas.toBlob(r));
     const data = new DataTransfer();
     data.items.add(new File([png], "test.png", { type: "image/png" }));
     document.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
     );
-  });
+  }, wide);
   await expect(page.locator("#preview")).toBeVisible();
 }
 async function pasteText(page, txt) {
@@ -64,6 +66,17 @@ test("validation, dates, crop, rotate, clear and replacement", async ({
   await page.locator("#reset").click();
   await expect(page.locator("#drop")).toBeVisible();
 });
+test("large black sidebars are removed and fully reversible", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await fakeImage(page, true);
+  await expect(page.locator("#format")).toHaveText("480 × 640 px");
+  await expect(page.locator("#tip")).toContainText("Bande laterali");
+  await page.locator("#restore").click();
+  await expect(page.locator("#format")).toHaveText("1120 × 640 px");
+  await expect(page.locator("#tip")).not.toContainText("Bande laterali");
+});
 test("small screens and help", async ({ page }) => {
   await page.goto("./");
   for (const width of [320, 375, 390, 768, 1024, 1366]) {
@@ -104,6 +117,12 @@ test("real local inference, copy, optional review, offline reopen and reset", as
     errors = [];
   context.on("request", (req) => {
     const url = new URL(req.url());
+    if (
+      req.method() === "GET" &&
+      url.protocol === "blob:" &&
+      url.origin === new URL(baseURL).origin
+    )
+      return;
     if (url.origin === "https://chatgpt.com" && req.method() === "GET") return;
     if (
       req.method() !== "GET" ||
@@ -256,6 +275,21 @@ test("real local inference, copy, optional review, offline reopen and reset", as
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   expect(await run()).toBe(age);
+  if (process.env.CARPO_ATLAS) {
+    await page.locator("#gpConnect").click();
+    await page.locator("#gpFile").setInputFiles(process.env.CARPO_ATLAS);
+    await expect(page.locator("#gpState")).toContainText("41 tavole attive");
+    await page.locator("#gpDone").click();
+    await expect(page.locator("#gpExpand")).toBeVisible();
+    await page.locator("#gpRefs .ageChoice").nth(1).click();
+    await page.locator("#gpSeen").check();
+    await page.locator("#gpConfirm").click();
+    await expect(page.locator("#draft")).toContainText("Greulich e Pyle");
+    if (age === "6 anni")
+      await expect(page.locator("#draft")).toContainText(
+        "5 anni e 9 mesi, inferiore di 4 mesi",
+      );
+  }
   expect(bad).toEqual([]);
   expect(errors).toEqual([]);
 });

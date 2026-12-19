@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cropPixels,
+  trimSidebars,
   matchHistogram,
   resizeAndPad,
   rotateClockwise,
@@ -8,6 +9,28 @@ import {
 } from "../src/processing";
 
 describe("preprocessing invariants", () => {
+  it("only trims broad, completely black sidebars and preserves the full content", () => {
+    const width = 640,
+      height = 360,
+      pixels = new Uint8Array(width * height);
+    const img = { width, height, pixels, format: "PNG" };
+    expect(trimSidebars(img)).toBe(img);
+    for (let y = 0; y < height; y++)
+      pixels.fill(23, y * width + 200, y * width + 440);
+    pixels[190] = 1;
+    pixels[width * height - 190] = 1;
+    const result = trimSidebars(img);
+    expect(result.width).toBe(261);
+    expect(result.height).toBe(height);
+    expect(result.pixels[0]).toBe(1);
+    expect(result.pixels.at(-1)).toBe(1);
+    expect(result.pixels.reduce((a, b) => a + b, 0)).toBe(
+      height * 240 * 23 + 2,
+    );
+    expect(trimSidebars({ ...img, format: "DICOM" }).width).toBe(width);
+    pixels[3] = 1;
+    expect(trimSidebars(img)).toBe(img);
+  });
   it("matches sparse quantiles with interpolation and truncation", () => {
     const counts = new Array(256).fill(0);
     counts[0] = 2;

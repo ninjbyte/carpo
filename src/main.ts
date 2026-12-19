@@ -1,15 +1,19 @@
 import { icons } from "./icons";
+import { clearComparison, showComparison } from "./comparison";
 import { decodeFile } from "./decode";
-import { rotateClockwise, cropPixels, validateCrop } from "./processing";
+import {
+  rotateClockwise,
+  cropPixels,
+  validateCrop,
+  trimSidebars,
+} from "./processing";
 import {
   todayRome,
   completed,
   dateISO,
   displayDate,
   duration,
-  gap,
   quickDetails,
-  draft,
   type Sex,
 } from "./model";
 import type { GrayImage } from "./types";
@@ -34,8 +38,7 @@ const canvas = el("canvas") as HTMLCanvasElement,
 const dialog = el("dialog") as HTMLDialogElement;
 const sex = () =>
   form.querySelector<HTMLInputElement>("input[name=sex]:checked")?.value as
-    | Sex
-    | undefined;
+    Sex | undefined;
 const setSex = (s: Sex) => {
   form.querySelector<HTMLInputElement>('input[value="' + s + '"]')!.checked =
     true;
@@ -88,6 +91,7 @@ function chrono() {
   }
 }
 function hideResult() {
+  clearComparison();
   show("formCard");
   show("result", false);
   for (const id of [
@@ -178,7 +182,13 @@ async function load(file: File) {
     if (img.width < 128 || img.height < 128)
       throw Error("Risoluzione insufficiente. Usa un’immagine più grande.");
     original = img;
-    draw(img);
+    const displayed = trimSidebars(img);
+    draw(displayed);
+    if (displayed !== img)
+      text(
+        "tip",
+        "Bande laterali nere rimosse. Controlla tutta la mano e il polso. Usa Ripristina per vedere l’originale.",
+      );
     if (img.format === "DICOM") {
       if (img.sex) setSex(img.sex);
       if (img.dob) dob.value = displayDate(img.dob);
@@ -220,7 +230,8 @@ el("brand").onclick = (e) => {
 };
 if (navigator.platform.includes("Mac")) text("mod", "⌘");
 document.addEventListener("paste", (e) => {
-  if (dialog.open || session || !e.clipboardData) return;
+  if (document.querySelector("dialog[open]") || session || !e.clipboardData)
+    return;
   const files = Array.from(e.clipboardData.files);
   if (files.length) {
     e.preventDefault();
@@ -263,7 +274,7 @@ window.addEventListener("dragleave", () => el("drop").classList.remove("over"));
 window.addEventListener("drop", (e) => {
   e.preventDefault();
   el("drop").classList.remove("over");
-  if (dialog.open) return;
+  if (document.querySelector("dialog[open]")) return;
   const f = e.dataTransfer?.files;
   if (f?.length === 1) void load(f[0]);
   else warn("Trascina una sola radiografia.");
@@ -366,7 +377,7 @@ canvas.onpointerup = (e) => {
   draw({ ...image, ...cropPixels(image, area) });
 };
 document.addEventListener("keydown", (e) => {
-  if (dialog.open) return;
+  if (document.querySelector("dialog[open]")) return;
   if (e.key === "Escape" && crop) setCrop(false);
   if (
     e.key === "Enter" &&
@@ -518,9 +529,8 @@ function startJob(prepare = false) {
       show("pair", age !== null);
       if (age !== null) {
         text("actual", duration(age));
-        text("delta", gap(n - age));
       }
-      text("draft", draft(n, age));
+      showComparison(s, n, age);
       reviewSex = s;
       text("prompt", REVIEW_PROMPT);
       const num = (x: number) => x.toFixed(1).replace(".", ",");
@@ -534,8 +544,7 @@ function startJob(prepare = false) {
           num(r.seconds) +
           " s, incluso l’eventuale download. La dispersione non è un intervallo di confidenza. Verifica le fisi e i segni di maturità sull’originale.",
       );
-      if (window.innerWidth < 840)
-        el("result").scrollIntoView({ block: "start" });
+      el("gpBar").closest("section")?.scrollIntoView({ block: "start" });
     };
     w.postMessage(
       prepare
@@ -563,7 +572,7 @@ form.onsubmit = (e) => {
 };
 el("prepare").onclick = () => startJob(true);
 function openPanel(id: string, title: string) {
-  for (const panel of ["guide", "privacy", "credits"])
+  for (const panel of ["guide", "privacy", "credits", "atlas"])
     show(panel + "Panel", id === panel);
   text("modalTitle", title);
 
@@ -572,6 +581,7 @@ function openPanel(id: string, title: string) {
 }
 el("privacy").onclick = () => openPanel("privacy", "Dati e riservatezza");
 el("help").onclick = () => openPanel("guide", "Come usare Carpo");
+el("atlasButton").onclick = () => openPanel("atlas", "Atlante di riferimento");
 el("credits").onclick = () => openPanel("credits", "Modello e licenze");
 
 el("close").onclick = () => dialog.close();

@@ -14,6 +14,37 @@ export function validateCrop(crop: Crop, width: number, height: number) {
   );
 }
 
+// A wide screenshot can contain two black panels outside the radiograph.
+// Only remove entire zero columns. Never infer a hand boundary or threshold near-black content.
+export function trimSidebars(image: GrayImage): GrayImage {
+  const { pixels, width, height, format } = image;
+  if (!["PNG", "JPG", "JPEG", "WEBP"].includes(format) || width < height * 1.2)
+    return image;
+  let left = width,
+    right = 0;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < left; x++) {
+      if (pixels[row + x] !== 0) {
+        left = x;
+        break;
+      }
+    }
+    for (let x = width - 1; x >= right; x--) {
+      if (pixels[row + x] !== 0) {
+        right = x + 1;
+        break;
+      }
+    }
+    if (left < width * 0.1 || width - right < width * 0.1) return image;
+  }
+  if (right - left < 128 || right - left > height) return image;
+  return {
+    ...image,
+    ...cropPixels(image, { x0: left, x1: right, y0: 0, y1: height }),
+  };
+}
+
 export function cropPixels(
   image: Pick<GrayImage, "pixels" | "width" | "height">,
   crop: Crop,

@@ -11,6 +11,7 @@
     <title>Carpo · Stima dell’età ossea</title>
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/atlas.css" />
   </head>
   <body>
     <header>
@@ -21,6 +22,13 @@
         <span class="divider"></span
         ><span class="by">Radiologia pediatrica</span>
         <div class="space"></div>
+        <button class="link" id="atlasButton" aria-haspopup="dialog">
+          <i data-i="book"></i>Atlante<span
+            id="gpDot"
+            hidden
+            aria-label="attivo"
+          ></span>
+        </button>
         <button class="link shield" id="privacy">
           <i data-i="shield"></i>Analisi locale
         </button>
@@ -42,7 +50,9 @@
       <div class="workspace">
         <section class="viewer">
           <div class="topline">
-            <h2><i data-i="scan"></i>Radiografia</h2>
+            <h2>
+              <i data-i="scan"></i><span id="viewTitle">Radiografia</span>
+            </h2>
             <span id="format">Mano sinistra · PA</span>
           </div>
           <div
@@ -69,10 +79,28 @@
             accept="image/png,image/jpeg,image/bmp,image/webp,image/avif,image/tiff,.tif,.tiff,.dcm,application/dicom"
           />
           <div id="preview" hidden>
-            <div class="canvasbox" id="box">
-              <canvas id="canvas"></canvas>
-              <div id="selection" hidden></div>
+            <div id="gpBar" hidden>
+              <div id="gpNav">
+                <button id="gpPrev" aria-label="Tavola precedente">‹</button>
+                <button id="gpCenter">Centra sulla stima</button>
+                <button id="gpNext" aria-label="Tavola successiva">›</button>
+              </div>
+              <button id="gpExpand" hidden>
+                <i data-i="zoom"></i>Ingrandisci
+              </button>
+              <button id="gpConnect">Attiva atlante</button>
             </div>
+            <div id="gpDesk">
+              <div id="gpCase">
+                <div class="gpLabel" id="caseLabel" hidden>Radiografia</div>
+                <div class="canvasbox" id="box">
+                  <canvas id="canvas"></canvas>
+                  <div id="selection" hidden></div>
+                </div>
+              </div>
+              <div id="gpRefs" hidden></div>
+            </div>
+            <p class="caption" id="gpTip" hidden></p>
             <div class="tools">
               <button id="crop" title="Ritaglia trascinando sull’immagine">
                 <i data-i="crop"></i>Ritaglia
@@ -172,20 +200,52 @@
             </div>
             <div class="caption" id="summary"></div>
             <div class="number">
-              <span>Età ossea stimata</span><strong id="bone"></strong>
+              <span>Stima del modello</span><strong id="bone"></strong>
             </div>
             <div class="line pair" id="pair">
               <span>Età cronologica <b id="actual"></b></span
-              ><span>Scarto <b id="delta"></b></span>
+              ><span
+                ><span id="gapTitle">Scarto del modello</span><b id="delta"></b
+              ></span>
             </div>
-            <div class="doc">
+            <div id="gpControls">
               <div class="line">
-                <h3>Bozza da verificare</h3>
+                <h3>Età ossea al confronto</h3>
+                <button class="link" id="gpRestore">Usa stima</button>
+              </div>
+              <div id="gpFields">
+                <label
+                  >Anni<select id="gpYears" autocomplete="off"></select
+                ></label>
+                <label
+                  >Mesi<select id="gpMonths" autocomplete="off"></select
+                ></label>
+              </div>
+              <label class="check"
+                ><input id="gpWithhold" type="checkbox" autocomplete="off" />Età
+                non stimabile con attendibilità</label
+              >
+              <p id="gpRange" class="note" role="status" hidden></p>
+              <label class="check" id="gpAccept"
+                ><input id="gpSeen" type="checkbox" autocomplete="off" /><span
+                  id="gpAffirm"
+                ></span
+              ></label>
+              <button class="primary" id="gpConfirm" disabled>
+                Conferma e genera bozza
+              </button>
+            </div>
+            <div class="doc" id="reportBox">
+              <div class="line">
+                <h3 id="reportTitle">Bozza automatica</h3>
                 <button class="link" id="copy">
                   <i data-i="copy"></i>Copia
                 </button>
               </div>
               <p id="draft"></p>
+              <button class="link" id="gpAmend" hidden>
+                Modifica valutazione
+              </button>
             </div>
             <details>
               <summary>Dettagli dei tre modelli</summary>
@@ -193,7 +253,7 @@
             </details>
             <div class="handoff">
               <div class="line">
-                <h3>Seconda lettura</h3>
+                <h3>Seconda lettura in chat</h3>
                 <span class="caption">Facoltativa</span>
               </div>
               <p class="note" id="reviewLimit">
@@ -303,9 +363,11 @@
             i DICOM controlla i campi importati.
           </li>
           <li>
-            <b>Premi Calcola o Invio.</b> Verifica la stima e la bozza. Per
-            un’altra persona seleziona Nuovo esame. Sostituire l’immagine azzera
-            i dati precedenti.
+            <b>Premi Calcola o Invio.</b> Confronta la radiografia con le tre
+            tavole suggerite. Se necessario, scorri le altre tavole. Seleziona
+            un’età o correggi anni e mesi, conferma il confronto e genera la
+            bozza. Per un’altra persona seleziona Nuovo esame. Sostituire
+            l’immagine azzera i dati precedenti.
           </li>
         </ol>
         <p>
@@ -319,6 +381,45 @@
         </p>
         <button class="primary" id="prepare">Prepara i modelli · 340 MB</button>
       </div>
+      <div id="atlasPanel" hidden>
+        <p>
+          Carpo propone tre riferimenti dall’atlante attivo per il sesso
+          indicato. La scelta iniziale dipende dalla stima automatica. Verifica
+          le tavole vicine e la radiografia originale.
+        </p>
+        <div class="atlasState">
+          <strong id="gpState" role="status">Verifica in corso…</strong>
+          <p id="gpStorage"></p>
+        </div>
+        <div id="gpSetup">
+          <p>
+            Se disponi del pacchetto privato autorizzato, seleziona
+            <b>Greulich-Pyle.carpo</b> o <b>Gaskin.carpo</b> una sola volta. Non
+            serve il PDF. Senza pacchetto, usa le pagine indicate per il libro
+            di Greulich e Pyle (2ª ed.).
+          </p>
+          <label class="check"
+            ><input
+              id="gpRemember"
+              type="checkbox"
+              checked
+              autocomplete="off"
+            />Ricorda l’atlante in questo browser</label
+          >
+          <p class="note">
+            Chi usa questo profilo potrà vedere le tavole. Su una postazione
+            condivisa, deseleziona l’opzione. Cancellando i dati del sito sarà
+            necessario ricaricare il file.
+          </p>
+          <button class="primary" id="gpChoose">Scegli file .carpo</button>
+          <input type="file" id="gpFile" hidden accept=".carpo" />
+        </div>
+        <p id="gpError" role="alert" hidden></p>
+        <button class="sub" id="gpRemove" hidden>
+          Rimuovi o cambia atlante
+        </button>
+        <button class="primary" id="gpDone">Torna all’esame</button>
+      </div>
       <div id="privacyPanel" hidden>
         <p>
           Carpo scarica il software e i modelli da questo sito. I file del
@@ -326,10 +427,15 @@
           del sito riceve le normali richieste web, compreso l’indirizzo IP.
         </p>
         <p>
-          Le immagini, i dati e i risultati non vengono caricati dal programma
-          né salvati nella sua cache. Usa <b>Nuovo esame</b> per azzerare la
-          sessione. Il contenuto copiato resta negli appunti del sistema, anche
-          dopo l’azzeramento.
+          Le radiografie degli esami, i dati e i risultati non vengono caricati
+          dal programma né salvati nella sua cache. Usa <b>Nuovo esame</b> per
+          azzerare la sessione. Il contenuto copiato resta negli appunti del
+          sistema, anche dopo l’azzeramento.
+        </p>
+        <p>
+          Le tavole importate sono separate dai dati degli esami. Se scegli di
+          conservarle restano nei dati locali di questo profilo. Rimuovile dal
+          menu Atlante. Non sono incluse nella copia per la chat.
         </p>
         <p>
           La seconda lettura è facoltativa. Il pulsante apre ChatGPT con un
@@ -341,7 +447,7 @@
       </div>
       <div id="creditsPanel" hidden>
         <p>
-          Carpo · versione 1.1 per ricerca. Adattamento italiano di
+          Carpo · versione 1.2 per ricerca. Adattamento italiano di
           <a
             href="https://github.com/feliperun/bone-age"
             target="_blank"
@@ -361,8 +467,7 @@
             rel="noopener noreferrer"
             >Ian Pan</a
           >, elaborate con ONNX Runtime Web. La media è arrotondata al mese per
-          la bozza. Il modello non esegue un confronto visivo con le tavole di
-          Greulich–Pyle.
+          la bozza. Il modello non esegue un confronto visivo con le tavole.
         </p>
         <a href="./model-notice.txt" target="_blank" rel="noopener"
           >Note sul modello</a
@@ -372,6 +477,38 @@
           >Apache 2.0</a
         >
         · <a href="./licenses.txt" target="_blank" rel="noopener">Dipendenze</a>
+      </div>
+    </dialog>
+    <dialog id="gpZoom" aria-label="Confronto ingrandito">
+      <div class="line">
+        <h2>Confronto con l’atlante</h2>
+        <div class="zoomTools">
+          <button id="gpMinus" aria-label="Riduci">−</button>
+          <button id="gpFit" aria-label="Adatta immagini">100%</button>
+          <button id="gpPlus" aria-label="Ingrandisci immagini">+</button>
+          <button id="gpClose" aria-label="Chiudi confronto">
+            <i data-i="close"></i>
+          </button>
+        </div>
+      </div>
+      <div id="gpChoices"></div>
+      <div class="zoomPair">
+        <div>
+          <strong>Radiografia</strong>
+          <div class="zoomScroll"><canvas id="bigCase"></canvas></div>
+        </div>
+        <div>
+          <strong id="bigCaption"></strong>
+          <div class="zoomScroll">
+            <img id="bigPlate" alt="Tavola di riferimento" />
+          </div>
+        </div>
+      </div>
+      <div class="line">
+        <p class="caption">
+          Ingrandisci e scorri le due immagini separatamente.
+        </p>
+        <button id="gpSelect" class="sub">Usa questa età</button>
       </div>
     </dialog>
     <div class="toast" id="toast" role="status" hidden></div>

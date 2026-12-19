@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; form-action 'none'; base-uri 'self'"
+    />
+    <title>Carpo · Stima dell’età ossea</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a id="brand" href="#" aria-label="Carpo"
+          ><img width="37" height="37" src="./mark.svg" alt="" />Carpo</a
+        >
+        <span class="divider"></span
+        ><span class="by">Radiologia pediatrica</span>
+        <div class="space"></div>
+        <button class="link shield" id="privacy">
+          <i data-i="shield"></i>Analisi locale
+        </button>
+        <button class="sub" id="help"><i data-i="help"></i>Guida</button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <p class="eyebrow"><span></span> STRUMENTO DI RICERCA</p>
+          <h1>Stima dell’età ossea</h1>
+        </div>
+        <button class="sub" id="reset"><i data-i="plus"></i>Nuovo esame</button>
+      </div>
+      <noscript
+        >Attiva JavaScript in un browser aggiornato per usare Carpo.</noscript
+      >
+      <div id="alert" role="alert" hidden></div>
+      <div class="workspace">
+        <section class="viewer">
+          <div class="topline">
+            <h2><i data-i="scan"></i>Radiografia</h2>
+            <span id="format">Mano sinistra · PA</span>
+          </div>
+          <div
+            id="drop"
+            tabindex="0"
+            role="button"
+            aria-label="Apri una radiografia o incolla con Ctrl V"
+          >
+            <img class="hand" src="./hand.svg" alt="" />
+            <h3>Incolla la radiografia</h3>
+            <p>
+              Premi <kbd id="mod">Ctrl</kbd> <kbd>V</kbd> o trascina qui
+              un’immagine
+            </p>
+            <button id="pick" type="button">
+              <i data-i="folder"></i>Apri file
+            </button>
+            <small>PNG, JPG, TIFF, WebP o DICOM</small>
+          </div>
+          <input
+            id="file"
+            type="file"
+            hidden
+            accept="image/png,image/jpeg,image/bmp,image/webp,image/avif,image/tiff,.tif,.tiff,.dcm,application/dicom"
+          />
+          <div id="preview" hidden>
+            <div class="canvasbox" id="box">
+              <canvas id="canvas"></canvas>
+              <div id="selection" hidden></div>
+            </div>
+            <div class="tools">
+              <button id="crop" title="Ritaglia trascinando sull’immagine">
+                <i data-i="crop"></i>Ritaglia
+              </button>
+              <button id="rotate" title="Ruota di 90 gradi">
+                <i data-i="rotate"></i>Ruota
+              </button>
+              <button id="invert" title="Inverti bianco e nero">
+                <i data-i="invert"></i>Inverti
+              </button>
+              <button id="restore" title="Ripristina l’immagine originale">
+                <i data-i="undo"></i>Ripristina
+              </button>
+              <button
+                id="replace"
+                title="Sostituisci l’immagine e azzera i dati"
+              >
+                <i data-i="folder"></i>Cambia
+              </button>
+            </div>
+          </div>
+          <div class="footnote">
+            <i data-i="info"></i
+            ><span id="tip"
+              >Includi tutte le dita, il carpo e il polso. Escludi nomi e
+              intestazioni.</span
+            >
+          </div>
+        </section>
+        <div class="right">
+          <section class="card" id="formCard">
+            <h2><i data-i="clipboard"></i>Dati dell’esame</h2>
+            <form id="form" autocomplete="off" novalidate>
+              <fieldset>
+                <legend>Sesso</legend>
+                <div class="sex">
+                  <label
+                    ><input type="radio" name="sex" value="female" /><span
+                      ><i data-i="female"></i>Femmina</span
+                    ></label
+                  >
+                  <label
+                    ><input type="radio" name="sex" value="male" /><span
+                      ><i data-i="male"></i>Maschio</span
+                    ></label
+                  >
+                </div>
+              </fieldset>
+              <div class="dates">
+                <label
+                  >Data di nascita<input
+                    type="text"
+                    inputmode="numeric"
+                    id="dob"
+                    maxlength="10"
+                    placeholder="gg/mm/aaaa"
+                    spellcheck="false"
+                    aria-describedby="hint"
+                /></label>
+                <label
+                  ><span class="datehead"
+                    >Data esame<button type="button" class="link" id="today">
+                      Oggi
+                    </button></span
+                  ><input id="exam" type="date" required
+                /></label>
+              </div>
+              <p class="caption" id="hint">
+                Nascita facoltativa. Puoi anche incollare “F, 14/03/2014”.
+              </p>
+              <div class="chron">
+                <span>Età cronologica</span><strong id="chrono">—</strong>
+              </div>
+              <div class="rule"></div>
+              <p class="note" id="assume">
+                Solo per ricerca (3–17 anni). Verifica che la mano sia sinistra,
+                in proiezione PA, con polso e dita ben visibili.
+              </p>
+              <button id="analyze" class="primary" type="submit">
+                <i data-i="scan"></i>Calcola età ossea<i data-i="arrow"></i>
+              </button>
+              <div class="caption" id="modelHint">
+                Primo utilizzo · circa 340 MB, poi in cache se disponibile.
+              </div>
+            </form>
+            <div id="loading" hidden role="status">
+              <strong id="stage">Preparazione in corso…</strong
+              ><progress max="100" value="0" id="bar"></progress>
+              <p class="note" id="detail"></p>
+              <button class="sub" id="cancel">Annulla</button>
+            </div>
+          </section>
+          <section class="card" id="result" hidden aria-live="polite">
+            <div class="line">
+              <h2><i data-i="scan"></i>Risultato</h2>
+              <button class="link" id="edit">Modifica dati</button>
+            </div>
+            <div class="caption" id="summary"></div>
+            <div class="number">
+              <span>Età ossea stimata</span><strong id="bone"></strong>
+            </div>
+            <div class="line pair" id="pair">
+              <span>Età cronologica <b id="actual"></b></span
+              ><span>Scarto <b id="delta"></b></span>
+            </div>
+            <div class="doc">
+              <div class="line">
+                <h3>Bozza da verificare</h3>
+                <button class="link" id="copy">
+                  <i data-i="copy"></i>Copia
+                </button>
+              </div>
+              <p id="draft"></p>
+            </div>
+            <details>
+              <summary>Dettagli dei tre modelli</summary>
+              <p class="note" id="folds"></p>
+            </details>
+            <button class="sub wide" id="review">
+              <i data-i="compare"></i>Seconda lettura con IA<i
+                data-i="arrow"
+              ></i>
+            </button>
+          </section>
+          <aside>
+            <i data-i="shield"></i>
+            <div>
+              <strong>I dati restano sul dispositivo</strong>
+              <p>
+                Il calcolo avviene nel browser. Nessun account, nessun invio
+                automatico della radiografia.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <footer>
+        <span
+          >Solo per ricerca · Stima sperimentale, non validata per uso clinico.
+          Verifica radiologica necessaria.</span
+        ><button class="link" id="credits">
+          Modello e licenze <i data-i="arrow"></i>
+        </button>
+      </footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="modalTitle">
+      <div class="line">
+        <h2 id="modalTitle"></h2>
+        <button class="sub icon" id="close" aria-label="Chiudi">
+          <i data-i="close"></i>
+        </button>
+      </div>
+      <div id="guidePanel" hidden>
+        <ol>
+          <li>
+            <b>Incolla o trascina una sola radiografia.</b> Usa una mano
+            sinistra PA priva di identificativi, con dita in alto e pollice a
+            destra. Se vedi barre, scritte o altre immagini, ritaglia
+            trascinando. Non tagliare polso e dita.
+          </li>
+          <li>
+            <b>Imposta sesso e date.</b> Puoi incollare anche
+            <code>F, 14/03/2014</code> o digitare otto cifre per la nascita. La
+            data proposta è oggi a Roma. Verificala se l’esame è precedente. Per
+            i DICOM controlla i campi importati.
+          </li>
+          <li>
+            <b>Premi Calcola o Invio.</b> Verifica la stima e la bozza. Per
+            un’altra persona seleziona Nuovo esame. Sostituire l’immagine azzera
+            i dati precedenti.
+          </li>
+        </ol>
+        <p>
+          Il software non controlla anatomia, lateralità, maturità completa o
+          patologie. Valutazione sperimentale su immagini di 3–17 anni. Non
+          interpretare lo scarto come diagnosi o indice di normalità.
+        </p>
+        <p>
+          Per preparare il dispositivo prima del primo esame puoi scaricare i
+          modelli senza selezionare una radiografia.
+        </p>
+        <button class="primary" id="prepare">Prepara i modelli · 340 MB</button>
+      </div>
+      <div id="privacyPanel" hidden>
+        <p>
+          Carpo scarica il software e i modelli da questo sito. I file del
+          programma e i pesi pubblici possono rimanere nella cache. Il gestore
+          del sito riceve le normali richieste web, compreso l’indirizzo IP.
+        </p>
+        <p>
+          Le immagini, i dati e i risultati non vengono caricati dal programma
+          né salvati nella sua cache. Usa <b>Nuovo esame</b> per azzerare la
+          sessione. Il contenuto copiato resta negli appunti del sistema, anche
+          dopo l’azzeramento.
+        </p>
+        <p>
+          La seconda lettura è facoltativa. Copiare o inviare materiale ad altri
+          servizi è una scelta separata. Usa solo dati e servizi consentiti dal
+          tuo ente.
+        </p>
+      </div>
+      <div id="creditsPanel" hidden>
+        <p>
+          Carpo · versione 1.0 per ricerca. Adattamento italiano di
+          <a
+            href="https://github.com/feliperun/bone-age"
+            target="_blank"
+            rel="noopener noreferrer"
+            >feliperun/bone-age</a
+          >
+          con
+          <a href="./upstream-license.txt" target="_blank" rel="noopener"
+            >licenza MIT</a
+          >.
+        </p>
+        <p>
+          Tre reti ConvNeXtV2 di
+          <a
+            href="https://huggingface.co/ianpan/bone-age"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Ian Pan</a
+          >, elaborate con ONNX Runtime Web. La media è arrotondata al mese per
+          la bozza. Il modello non esegue un confronto visivo con le tavole di
+          Greulich–Pyle.
+        </p>
+        <a href="./model-notice.txt" target="_blank" rel="noopener"
+          >Note sul modello</a
+        >
+        ·
+        <a href="./model-license.txt" target="_blank" rel="noopener"
+          >Apache 2.0</a
+        >
+        · <a href="./licenses.txt" target="_blank" rel="noopener">Dipendenze</a>
+      </div>
+      <div id="aiPanel" hidden>
+        <p>
+          Per un parere indipendente, il testo contiene soltanto il sesso e le
+          istruzioni. Data di nascita, data dell’esame e risultato di Carpo sono
+          esclusi.
+        </p>
+        <p>
+          <b>1.</b> Copia la richiesta e incollala in una nuova chat autorizzata
+          dal tuo ente. Non inviarla ancora.
+        </p>
+        <details>
+          <summary>Leggi la richiesta</summary>
+          <p class="note" id="prompt"></p>
+        </details>
+        <button class="sub wide" id="copyPrompt">
+          <i data-i="copy"></i>Copia richiesta
+        </button>
+        <p>
+          <b>2.</b> Verifica l’immagine. Il PNG non contiene i metadati del file
+          originale, ma può contenere scritte visibili. Non inviare dati
+          identificativi. L’IA può sbagliare.
+        </p>
+        <label class="check"
+          ><input type="checkbox" id="checked" />Ho verificato che il ritaglio è
+          anonimo e che la condivisione è consentita.</label
+        >
+        <button class="primary" id="copyImage" disabled>
+          Copia immagine per la chat
+        </button>
+        <p class="caption">
+          Incollala nella stessa chat e invia. Controlla le osservazioni sulla
+          radiografia e confronta le stime senza farne la media.
+        </p>
+        <div id="copyNote" role="status"></div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

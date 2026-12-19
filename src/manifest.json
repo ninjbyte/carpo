@@ -1,0 +1,30 @@
+{
+  "id": "ianpan/bone-age",
+  "revision": "2ab81275b84e9f518f04584177221a1d8c1dc1a5",
+  "format": "ONNX FP32",
+  "opset": 17,
+  "inputSize": 512,
+  "license": "Apache-2.0",
+  "reference": "reference.json",
+  "models": [
+    {
+      "file": "bone-age-0.onnx",
+      "bytes": 113383948,
+      "sha256": "c513585e0a650e61ce51b6d808961388592b8ed7a066378a5d3bd4b88e98a0a1",
+      "maxValidationErrorMonths": 1.1444091796875e-05
+    },
+    {
+      "file": "bone-age-1.onnx",
+      "bytes": 113383948,
+      "sha256": "eab068247b667e5b34c7d969fcbae1a3bc362f89aa65af7d18b7958fa1218238",
+      "maxValidationErrorMonths": 2.288818359375e-05
+    },
+    {
+      "file": "bone-age-2.onnx",
+      "bytes": 113383948,
+      "sha256": "f5ee2cba8f35c127fbd80f3dbba4a94b68ddeff94ee5a42f9e87c315f13592a4",
+      "maxValidationErrorMonths": 1.52587890625e-05
+    }
+  ],
+  "totalBytes": 340151844
+}
